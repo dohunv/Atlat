@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bốn hồ và vùng ngập · Vu Gia – Thu Bồn</title>
+<style>__LEAFLET_CSS__</style>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153a33;font:15px/1.45 "Segoe UI",system-ui,sans-serif;background:#f7f9f7}
+header{display:flex;align-items:center;gap:12px;padding:13px 22px;background:#143f38;color:white}
+h1{font-size:clamp(18px,2vw,24px);line-height:1.25;margin:0;font-weight:630}
+main{display:grid;grid-template-columns:minmax(0,1fr) 325px;flex:1;min-height:0}body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#map{min-height:260px;background:#ecf1eb}aside{padding:0 18px 16px;overflow:auto;background:#fff;border-left:1px solid #c9d7d0}
+section{padding:13px 0}section+section{border-top:1px solid #dde6e0}h2{font-size:15px;margin:0 0 7px;font-weight:700}
+label.row,.actions,.line{display:flex;align-items:center;gap:8px}.row{padding:3px 0;cursor:pointer}
+input[type=checkbox],input[type=range]{accent-color:#146852}input[type=checkbox]{width:16px;height:16px;margin:0}
+input[type=range]{min-width:35px;width:100%;margin:5px 0}.line{font-size:13px;color:#425c54;margin:5px 0}.line label{flex-shrink:0}
+select,button{font:inherit;color:#193e35;background:white;border:1px solid #acbfb4;border-radius:5px;padding:5px 8px}
+button{cursor:pointer}button:hover,button:focus-visible{background:#e7f3eb}.actions{flex-wrap:wrap}.actions button{font-size:13px}
+input:disabled,select:disabled{opacity:.48}.swatch{width:13px;height:10px;border-radius:2px;margin-left:auto}
+.note,output{font-size:12px;color:#4e665f;font-variant-numeric:tabular-nums}.version{font-size:12px;font-weight:400;color:#516960}
+output{white-space:nowrap}.depthkey{display:flex;gap:2px;font-size:11px;margin:3px 0 7px}.depthkey span{padding:1px 4px;border-radius:2px}
+#mesh-mode,#reservoir{flex:1;min-width:0;font-size:13px}table{border-collapse:collapse;margin:5px 0;width:100%;font-size:12px}td{padding:3px 0;border-bottom:1px solid #e4ebe6}td:last-child{text-align:right;padding-left:12px;white-space:nowrap}
+.flow-arrow{background:none;border:0}.flow-arrow i{display:block;text-align:center;line-height:16px;font: bold 16px/16px Arial,sans-serif;color:#07515c;font-style:normal;text-shadow:1px 1px white,-1px 1px white,1px -1px white,-1px -1px white}
+.selected-flow i{color:#a53205}.leaflet-tooltip{font:600 12px "Segoe UI",sans-serif}.leaflet-popup-content{min-width:205px;margin:12px 17px}
+.sar-comparison{position:absolute;inset:0;z-index:650;pointer-events:none;--split:50%}
+.sar-side{position:absolute;top:12px;overflow:hidden;white-space:nowrap;font:600 12px/1.4 "Segoe UI",sans-serif}
+.sar-side span{display:inline-block;padding:4px 9px;border-radius:4px;background:#143f38;color:white}
+.sar-left{left:0;width:var(--split)}.sar-left span{margin-left:53px}
+.sar-right{right:0;width:calc(100% - var(--split));display:flex;justify-content:flex-end}.sar-right span{margin-right:10px}
+#sar-divider{position:absolute;left:var(--split);top:0;bottom:0;width:24px;transform:translateX(-50%);pointer-events:auto;touch-action:none;cursor:ew-resize;user-select:none}
+#sar-divider::before{content:"";position:absolute;left:50%;height:100%;width:2px;transform:translateX(-50%);background:white;box-shadow:0 0 0 1px #143f3890}
+#sar-divider span{position:absolute;top:58%;left:50%;transform:translate(-50%,-50%);border:2px solid white;border-radius:22px;padding:3px 9px;background:#143f38;color:white;font:700 21px/24px "Segoe UI",sans-serif;box-shadow:0 1px 5px #0006}
+#sar-divider:focus-visible{outline:none}#sar-divider:focus-visible span{outline:3px solid #ffc15d;outline-offset:2px}
+@media(max-width:760px){body{height:auto}main{display:flex;flex-direction:column}#map{height:55vh;height:55dvh}aside{overflow:visible;border-left:0}header{padding:10px 16px}section{padding:10px 0}}
+</style></head>
+<body><header><h1>Bốn hồ và vùng ngập hạ du Vu Gia – Thu Bồn</h1></header>
+<main><div id="map" aria-label="Bản đồ hồ, sông và lưới hạ du">
+<div id="sar-comparison" class="sar-comparison" hidden>
+<div class="sar-side sar-left"><span id="sar-left-label"></span></div>
+<div class="sar-side sar-right"><span id="sar-right-label"></span></div>
+<div id="sar-divider" role="slider" tabindex="0" aria-label="Ranh so sánh ảnh Sentinel‑1" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span aria-hidden="true">↔</span></div>
+</div></div>
+<aside aria-label="Tùy chỉnh bản đồ">
+<section><h2>Tuyến từ hồ đến cửa biển</h2><div class="line"><label for="reservoir">Hồ</label><select id="reservoir"><option value="">Tất cả các hồ</option></select></div>
+<div class="actions"><button id="route-fit" disabled>Xem toàn tuyến</button><button id="at-dam" disabled>Đến hồ</button></div></section>
+<section><h2>Khung nhìn</h2><div class="actions"><button id="all">Bốn hồ</button><button id="area">Vùng Copernicus</button><button id="zoom-grid">Chi tiết lưới</button><button id="zoom-river">Sông qua vùng ngập</button><button id="zoom-branches">La Thọ – Thanh Quýt</button><span id="mouth-buttons" class="actions"></span></div></section>
+<section><h2>Lưới hạ du</h2>
+<label class="row"><input id="mesh" type="checkbox" checked><span id="mesh-label">Lưới ô</span><b class="swatch" style="background:#763909"></b></label>
+<div class="line"><label for="mesh-mode">Hiển thị</label><select id="mesh-mode"><option value="cells">Viền ô</option><option value="links">Nút và cạnh graph</option></select></div>
+<div class="line"><label for="mesh-opacity">Độ đậm</label><input id="mesh-opacity" type="range" min="5" max="100" value="43"><output id="mesh-percent" for="mesh-opacity"></output></div></section>
+<section id="sar-panel" hidden><h2>Ảnh radar Sentinel‑1 <span class="version">· VV · UTC+7</span></h2>
+<div class="line"><label for="sar-date">Ảnh nền</label><select id="sar-date"><option value="compare">So sánh trước / trong lũ</option><option value="">Tắt ảnh radar</option></select></div>
+<label class="row"><input id="sar-cells" type="checkbox" checked>Viền ô biên ứng viên</label>
+<div id="sar-zoom" class="actions"></div></section>
+<section><h2>Ngập Copernicus <span class="version">· EMSR848 AOI03</span></h2>
+<div class="note">Ảnh 05:36 · 28/10/2025 · UTC+7</div>
+<label class="row"><input id="observed" type="checkbox" checked>Phạm vi ngập quan sát (SAR)<b class="swatch" style="background:#089c9b"></b></label>
+<label class="row"><input id="depth" type="checkbox">Độ sâu ngập ước tính<b class="swatch" style="background:#1667ad"></b></label>
+<div id="depth-key" hidden><div class="depthkey"><span style="background:#a6ddf1">0–0,3</span><span style="background:#43a4cf">0,3–1</span><span style="background:#1667ad;color:white">1–2</span><span style="background:#2e3281;color:white">&gt;2 m</span></div></div>
+<label class="row"><input id="aoi" type="checkbox">Ranh vùng khảo sát</label>
+<div class="line"><label for="water-opacity">Độ đậm lớp ngập</label><input id="water-opacity" type="range" min="5" max="100" value="72"><output id="water-percent" for="water-opacity"></output></div></section>
+<section><h2>Sông và bản đồ nền</h2>
+<label class="row"><input id="river" type="checkbox" checked>Tuyến lòng sông OSM</label>
+<label class="row"><input id="flow" type="checkbox" checked>Hướng hạ lưu theo OSM <span aria-hidden="true">➤</span></label>
+<label class="row"><input id="branches" type="checkbox" checked>Sông nhánh, suối và kênh hạ du</label>
+<label class="row"><input id="detail" type="checkbox" checked>Đường thủy OSM quanh đập</label>
+<label class="row"><input id="relief" type="checkbox" checked>Địa hình FABDEM</label>
+<label class="row"><input id="sat" type="checkbox">Ảnh vệ tinh Esri (trực tuyến)</label></section>
+<section><h2>Số liệu vận hành hồ</h2>
+<div class="line"><label for="time">Giờ vận hành</label><output id="stamp" for="time"></output></div>
+<input id="time" type="range" min="0" value="0" step="1" aria-label="Chọn giờ vận hành hồ"></section>
+</aside></main>
+<script>__LEAFLET_JS__</script><script>__LAYERS_JS__</script>
+<script>
+const d=__DATA__;
+const el=id=>document.getElementById(id);
+const map=L.map('map',{minZoom:6,maxZoom:18});
+for(const [pane,z] of Object.entries({terrain:220,imagery:230,sarBeforePane:250,sarDuringPane:251,wetPane:310,depthPane:315,meshPane:350,branchPane:386,channelHaloPane:395,flowPane:460,cellPane:465})){
+  map.createPane(pane).style.zIndex=z; map.getPane(pane).style.pointerEvents='none';
+}
+map.getPane('branchPane').style.pointerEvents='auto';
+map.attributionControl.addAttribution('Global Dam Watch · FABDEM · HydroRIVERS · © OpenStreetMap contributors (ODbL) · Copernicus EMSR848');
+const bounds=L.latLngBounds(d.sites.map(s=>[s.lat,s.lon]));
+const aoi=L.geoJSON(d.aoi,{style:{color:'#755c92',weight:1.5,dashArray:'5 5',fill:false},interactive:false});
+const home=bounds.extend(aoi.getBounds());
+for(const m of d.channels.mouths)home.extend([m.coordinates[1],m.coordinates[0]]);
+map.fitBounds(home,{padding:[22,22]});
+const mesh=createMeshLayer(d.mesh);
+const flood=L.imageOverlay(d.observed.image,d.observed.bounds,{pane:'wetPane'});
+const depth=L.imageOverlay(d.flood.image,d.flood.bounds,{pane:'depthPane'});
+if(d.sentinel1){
+  const picker=el('sar-date');
+  const radarPanes=['sarBeforePane','sarDuringPane'];
+  const radar=d.sentinel1.scenes.map((scene,i)=>{
+    const period=i===0?'Trước lũ':'Trong lũ';
+    const label=period+' · '+scene.label;
+    el(i===0?'sar-left-label':'sar-right-label').textContent=period+' · '+scene.label.split(' · ')[0];
+    picker.add(new Option(label,String(i)));
+    return L.imageOverlay(scene.image,scene.bounds,{pane:radarPanes[i],alt:label,
+      attribution:'Contains modified Copernicus Sentinel data (2025) · Microsoft Planetary Computer (CC BY 4.0)'});
+  });
+  const compare=createRadarDivider(map,el('sar-comparison'),el('sar-divider'),radarPanes);
+  const showRadar=()=>{
+    const split=picker.value==='compare';
+    compare(split);
+    radar.forEach((layer,i)=>{
+      if(split || picker.value===String(i)) layer.addTo(map);
+      else layer.remove();
+    });
+  };
+  picker.onchange=showRadar;
+  picker.value='compare';
+  showRadar();
+  const cells=L.layerGroup().addTo(map);
+  for(const cell of d.sentinel1.cells){
+    const outline=L.polygon(cell.corners,{pane:'cellPane',color:'#ff9d29',weight:3,fill:false,interactive:false}).addTo(cells);
+    const button=document.createElement('button');
+    button.textContent='Ô biên '+cell.system;
+    button.onclick=()=>{
+      map.closePopup();
+      map.fitBounds(outline.getBounds(),{padding:[35,35],maxZoom:16});
+      if(window.matchMedia('(max-width:760px)').matches) map.getContainer().scrollIntoView({block:'nearest'});
+    };
+    el('sar-zoom').appendChild(button);
+  }
+  el('sar-cells').onchange=()=>{if(el('sar-cells').checked)cells.addTo(map);else cells.remove()};
+  el('sar-panel').hidden=false;
+}
+let active='';
+const highlight='#c14b12';
+function riverStyle(f){
+  if(!active)return {color:'#157083',weight:2.7,opacity:.88};
+  return f.properties.sites.includes(active) ? {color:highlight,weight:4.5,opacity:1}
+    : {color:'#526d78',weight:1.8,opacity:.4};
+}
+function haloStyle(f){
+  const route=riverStyle(f);
+  return {color:'#fff',weight:route.weight+2,opacity:route.opacity*.73};
+}
+const rivers=L.geoJSON(d.channels,{style:riverStyle,smoothFactor:0,
+  onEachFeature:(f,l)=>{
+    const label=document.createElement('span');
+    label.textContent=(f.properties.name || 'OSM '+f.properties.osm_way)+' · '+f.properties.sites.join(', ')+' → '+f.properties.mouths.join(' / ');
+    l.bindTooltip(label);
+  }});
+const channelHalo=L.geoJSON(d.channels,{pane:'channelHaloPane',style:haloStyle,smoothFactor:0,interactive:false});
+const channelLayer=L.layerGroup([channelHalo,rivers]);
+const branches=L.geoJSON(d.channels.branches,{renderer:L.canvas({pane:'branchPane'}),smoothFactor:0,
+  style:f=>f.properties.waterway==='river' ? {color:'#286187',weight:2.4,opacity:.92}
+    : {color:'#467e9d',weight:1.35,opacity:.82,dashArray:f.properties.waterway==='canal'?'4 3':null},
+  onEachFeature:(f,l)=>{
+    const kind={river:'Sông nhánh',stream:'Suối',canal:'Kênh'}[f.properties.waterway];
+    const label=document.createElement('span');
+    label.textContent=(f.properties.name || kind)+' · OSM '+f.properties.osm_way;
+    l.bindTooltip(label,{sticky:true});
+  }});
+for(const mouth of d.channels.mouths){
+  const ll=[mouth.coordinates[1],mouth.coordinates[0]];
+  L.circleMarker(ll,{radius:4.5,color:'#fff',weight:2,fillColor:'#07515c',fillOpacity:1})
+    .bindTooltip(mouth.name,{permanent:true,direction:'top',offset:[0,-5]}).addTo(channelLayer);
+  const button=document.createElement('button');
+  button.textContent=mouth.name;
+  button.onclick=()=>{map.closePopup();map.setView(ll,15)};
+  el('mouth-buttons').appendChild(button);
+}
+const layers={
+  relief:L.imageOverlay(d.terrain.image,d.terrain.bounds,{pane:'terrain'}),
+  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'imagery',attribution:'Tiles © Esri and imagery providers'}),
+  detail:L.geoJSON(d.local_waterways,{style:{color:'#498db1',weight:2,opacity:.85},smoothFactor:0,interactive:false}),
+  branches,river:channelLayer,flow:createFlowLayer(map,d.channels),observed:flood,depth,aoi,mesh
+};
+function updateControls(){
+  el('mesh-mode').disabled=el('mesh-opacity').disabled=!el('mesh').checked;
+  el('depth-key').hidden=!el('depth').checked;
+  el('water-opacity').disabled=!el('observed').checked && !el('depth').checked;
+}
+for(const [id,layer] of Object.entries(layers)){
+  const toggle=el(id);
+  if(toggle.checked)layer.addTo(map);
+  toggle.onchange=()=>{if(toggle.checked)layer.addTo(map);else map.removeLayer(layer);updateControls()};
+}
+el('mesh-label').textContent='Lưới ô '+d.mesh.step+' m';
+el('mesh-mode').onchange=()=>{mesh.mode=el('mesh-mode').value;mesh.redraw()};
+function opacity(input,output,layers){
+  const slider=el(input);
+  slider.oninput=()=>{for(const layer of layers)layer.setOpacity(slider.value/100);el(output).textContent=slider.value+'%'};
+  slider.oninput();
+}
+opacity('mesh-opacity','mesh-percent',[mesh]);
+opacity('water-opacity','water-percent',[flood,depth]);
+updateControls();
+el('area').onclick=()=>{map.closePopup();map.fitBounds(aoi.getBounds(),{padding:[18,18]})};
+el('all').onclick=()=>{map.closePopup();map.fitBounds(L.latLngBounds(d.sites.map(s=>[s.lat,s.lon])),{padding:[40,40]})};
+el('zoom-grid').onclick=()=>{map.closePopup();map.setView(d.mesh.focus,13)};
+el('zoom-river').onclick=()=>{map.closePopup();map.setView(d.observed.river_focus,15)};
+el('zoom-branches').onclick=()=>{map.closePopup();map.setView([15.9132,108.1893],13)};
+L.control.scale({imperial:false}).addTo(map);
+const markers={}, fmt=v=>v==null?'Thiếu':v.toLocaleString('vi-VN',{maximumFractionDigits:2});
+const labels=['Mực nước hồ (m)','Lưu lượng đến (m³/s)','Qua máy (m³/s)','Qua tràn (m³/s)','Tổng xả (m³/s)','Mưa ngày trước (mm)'];
+function selectSite(code){
+  active=code;
+  el('reservoir').value=code;
+  el('route-fit').disabled=el('at-dam').disabled=!code;
+  rivers.setStyle(riverStyle);
+  channelHalo.setStyle(haloStyle);
+  layers.flow.setSite(code);
+  for(const [id,m] of Object.entries(markers))m.setStyle({fillColor:id===code?highlight:'#186554',radius:id===code?9:7});
+}
+function info(s){
+  const i=Number(el('time').value), a=d.data[s.site][i];
+  const table=document.createElement('table');
+  const rows=labels.map((k,j)=>[k,a[j]]).concat([['Cao độ DEM (m)',s.elevation_m]]);
+  for(const edge of d.edges.filter(e=>e.source===s.site)){
+    const k=edge.flow_column.includes('_may_')?2:edge.flow_column.includes('_tran_')?3:4;
+    rows.push(['Xả → '+({VG:'Vu Gia',TB:'Thu Bồn'})[edge.target]+' (m³/s)',a[k]]);
+  }
+  for(const [name,val] of rows){const tr=table.insertRow();tr.insertCell().textContent=name;tr.insertCell().textContent=fmt(val)}
+  const box=document.createElement('div'),title=document.createElement('strong'),date=document.createElement('div');
+  title.textContent=s.name;date.className='note';date.textContent=d.times[i]+' · UTC+7';
+  box.append(title,date,table);return box;
+}
+for(const s of d.sites){
+  el('reservoir').add(new Option(s.name,s.site));
+  const m=L.circleMarker([s.lat,s.lon],{radius:7,color:'white',weight:2,fillColor:'#186554',fillOpacity:1}).addTo(map);
+  m.bindTooltip(s.name,{permanent:true,direction:'top',offset:[0,-6]});
+  m.bindPopup(()=>info(s),{maxWidth:320});
+  m.on('popupopen',()=>selectSite(s.site));
+  markers[s.site]=m;
+}
+el('reservoir').onchange=()=>{map.closePopup();selectSite(el('reservoir').value)};
+el('route-fit').onclick=()=>{
+  if(!active)return;
+  const routeBounds=L.latLngBounds([markers[active].getLatLng()]);
+  rivers.eachLayer(line=>{if(line.feature.properties.sites.includes(active))routeBounds.extend(line.getBounds())});
+  map.closePopup();map.fitBounds(routeBounds,{padding:[30,30]});
+};
+el('at-dam').onclick=()=>{if(active){const m=markers[active];map.setView(m.getLatLng(),13);m.openPopup()}};
+el('time').max=d.times.length-1;
+el('time').oninput=()=>{el('stamp').textContent=d.times[el('time').value]+' · UTC+7';if(active && markers[active].isPopupOpen())markers[active].getPopup().update()};
+el('time').oninput();
+</script></body></html>

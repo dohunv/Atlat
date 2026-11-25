@@ -1,0 +1,5 @@
+site,name,lon,lat,gdw_id,reference_reach,source
+AV,A Vương,107.617692442,15.802138775,7084,41296494,Global Dam Watch
+DM,Đăk Mi 4,107.831560978,15.453179592,39167,41303240,Global Dam Watch + OSM way 439942289
+SB,Sông Bung 4,107.640162748,15.697276173,7134,41298976,Global Dam Watch
+ST,Sông Tranh 2,108.146411697,15.331292995,7135,41305401,Global Dam Watch

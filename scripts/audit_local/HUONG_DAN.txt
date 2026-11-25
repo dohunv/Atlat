@@ -1,0 +1,10 @@
+Kiểm kê bộ dữ liệu nghiên cứu cục bộ
+
+Từ thư mục gốc, chạy trong môi trường Python của dự án:
+
+    python scripts/audit_local/audit_all_data.py --root .
+
+Kết quả kiểm kê gồm metadata, danh mục tệp và thời gian có dữ liệu. Xem --help để chọn thư mục xuất. Khi chạy từ thư mục khác, truyền đường dẫn tuyệt đối vào --root.
+
+Để xem bản demo độ sâu và phạm vi ngập, mở Notebook/08_Demo_DoSau_VungNgap.ipynb.
+

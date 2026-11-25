@@ -1,0 +1,6 @@
+source,target,flow_column,meaning
+AV,VG,AV_Q_xa_tinh_m3s,Tổng xả A Vương về hệ Vu Gia
+DM,VG,DM_Q_tran_m3s,Xả tràn Đăk Mi 4 về hệ Vu Gia
+DM,TB,DM_Q_may_m3s,Chạy máy Đăk Mi 4 chuyển sang hệ Thu Bồn
+SB,VG,SB_Q_xa_tinh_m3s,Tổng xả Sông Bung 4 về hệ Vu Gia
+ST,TB,ST_Q_xa_tinh_m3s,Tổng xả Sông Tranh 2 về hệ Thu Bồn
