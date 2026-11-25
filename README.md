@@ -79,7 +79,3 @@ python scripts/evaluate_flood_maps.py --reference data/forecast/reference --tft 
 
 Script lấy cực đại theo kỳ tại từng ô, dùng các ô có đủ tất cả ngày ở cả ba bộ bản đồ. Kết quả gồm hình so sánh tham chiếu, dự báo, sai số tuyệt đối (m) và bảng MAE, RMSE, CSI/IoU tại độ sâu vượt 0,05 m và 0,30 m. CSI để trống khi cả hai vùng ngập đều rỗng. Cách trình bày dựa trên [Hình 4, trang 6414 của DUALFloodGNN](https://ijcai.org/proceedings/2026/0713.pdf#page=7).
 
-### Phạm vi đưa lên Git
-
-Mã nguồn, notebook và hình demo có ghi nguồn được quản lý bằng Git. Dữ liệu thô, sản phẩm xử lý, báo cáo và trọng số huấn luyện cục bộ nằm trong các thư mục được bỏ qua. Sau khi clone, có thể xem hình ngay trong README. Muốn chạy notebook 00, 06 hoặc 07, cần khôi phục bộ dữ liệu nghiên cứu cục bộ.
-
