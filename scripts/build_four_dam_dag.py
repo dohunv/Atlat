@@ -3,6 +3,7 @@ import argparse
 import base64
 import io
 import json
+from functools import partial
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -97,6 +98,85 @@ def image_payload(image, bounds):
     Image.fromarray(image).save(buffer,format="PNG")
     w,s,e,n=transform_bounds("EPSG:3857","EPSG:4326",*bounds)
     return {"image":"data:image/png;base64,"+base64.b64encode(buffer.getvalue()).decode(),"bounds":[[s,w],[n,e]]}
+
+
+def model_layers(path, original=False, previous_fp=()):
+    """Render cell predictions on Leaflet's Web Mercator grid using nearest neighbours."""
+    if not path.is_file():
+        return None
+    cells = pd.read_csv(path)
+    fraction = cells.historical_fraction if original else cells.historical_adjusted_fraction
+    half = 100
+    x, y = cells.easting_m, cells.northing_m
+    bounds = (x.min()-half, y.min()-half, x.max()+half, y.max()+half)
+    width = int((bounds[2]-bounds[0])/200)
+    height = int((bounds[3]-bounds[1])/200)
+    affine = from_bounds(*bounds, width, height)
+    merc = transform_bounds("EPSG:32649", "EPSG:3857", *bounds)
+    cols = ((x-bounds[0])//200).astype(int)
+    rows = ((bounds[3]-y)//200).astype(int)
+    water = ["#eef2ed","#b2e3e1","#60b8c3","#23799b","#113f6c"]
+    error = ["#09629e","#83bddd","#efeee7","#eda66b","#ae401c"]
+    fields = {
+        "fraction": (fraction*100, [10,25,50,80], water, "Tỷ lệ ngập dự báo (%)"),
+        "observed": (cells.reference_fraction*100, [10,25,50,80], water, "Tỷ lệ Copernicus (%)"),
+        "difference": ((fraction-cells.reference_fraction)*100, [-25,-5,5,25], error, "Lệch tỷ lệ ngập (điểm %)"),
+        "depth": (cells.historical_cell_max_depth_m, [0.05,0.3,1,2], water, "Độ sâu dự báo (m)"),
+        "refDepth": (cells.reference_cell_max_depth_m, [0.05,0.3,1,2], water, "Độ sâu Copernicus (m)"),
+        "depthDiff": (cells.historical_cell_max_depth_m-cells.reference_cell_max_depth_m, [-1,-0.1,0.1,1], error, "Lệch độ sâu (m)"),
+    }
+    audit = pd.read_csv(path.with_name("bare_cells_radar.csv"))
+    if original:
+        audit["after_fraction"] = audit["previous"] = audit.historical_fraction
+    result = {"fields": {}, "scopes": {}, "bare": [
+        [round(row.latitude, 6), round(row.longitude, 6), row.cell_id,
+         row.reference_fraction, row.after_fraction,
+         round(row.median_change_db, 2), row.previous]
+        for row in audit.itertuples()]}
+    scopes = [("all", np.ones(len(cells), dtype=bool)), ("validation", cells.split == 1),
+              ("test", cells.split == 2)]
+    if "cover_code" in cells:
+        high = cells.split.eq(1) & cells.cover_code.eq(40) & cells.reference_fraction.ge(.8)
+        if high.any():
+            scopes.append(("high", high))
+    if len(previous_fp):
+        old_alarms = cells.cell_id.isin(previous_fp)
+        if old_alarms.sum() == len(previous_fp):
+            scopes.append(("fp80", old_alarms))
+    for name, selected in scopes:
+        group = cells[selected]
+        ref = group.reference_fraction.sum()*.04
+        pred = fraction[selected].sum()*.04
+        w,s,e,n = transform_bounds("EPSG:32649","EPSG:4326", group.easting_m.min()-half,
+                                   group.northing_m.min()-half, group.easting_m.max()+half,
+                                   group.northing_m.max()+half)
+        scope = {"count":len(group), "observed":ref, "predicted":pred, "bias":100*(pred-ref)/ref,
+                 "bounds":[[s,w],[n,e]],
+                 "images":{}}
+        result["scopes"][name] = scope
+        if "cover_code" in group:
+            farm = group.cover_code.eq(40)
+            ref_wet = group.reference_fraction.ge(.8)
+            wet = fraction[selected].ge(.8)
+            scope["crop80"] = {"hits":int((farm & ref_wet & wet).sum()),"positive":int((farm & ref_wet).sum()),
+                               "false":int((farm & ~ref_wet & wet).sum())}
+        if name == "fp80":
+            lon,lat = transform("EPSG:32649","EPSG:4326",group.easting_m.to_numpy(),group.northing_m.to_numpy())
+            scope["cells"] = list(zip(lat,lon,group.cell_id,group.reference_fraction,fraction[selected]))
+        for key, (values, cuts, colors, label) in fields.items():
+            result["fields"][key] = {"cuts": cuts, "colors": colors, "label": label}
+            valid = selected & np.isfinite(values)
+            grid = np.zeros((height, width), dtype=np.uint8)
+            grid[rows[valid], cols[valid]] = np.digitize(values[valid], cuts) + 1
+            warped = np.zeros((height*5, width*5), dtype=np.uint8)
+            reproject(grid, warped, src_transform=affine, src_crs="EPSG:32649",
+                      dst_transform=from_bounds(*merc, width*5, height*5), dst_crs="EPSG:3857",
+                      src_nodata=0, dst_nodata=0, resampling=Resampling.nearest)
+            palette = np.array([[0,0,0,0]] + [[*bytes.fromhex(c[1:]),255] for c in colors], dtype=np.uint8)
+            img = image_payload(palette[warped], merc)
+            scope["images"][key] = img["image"]
+            result["bounds"] = img["bounds"]
+    return result
 
 
 def sentinel_pair_layer(folder):
@@ -293,6 +373,42 @@ def build(root, output, html, mesh_path=None):
              "sentinel1":sentinel_pair_layer(processed/"pilot_2025/satellite/sentinel1_boundary_pair"),
              "mesh":mesh, "observed":observed, "terrain":terrain_layer(raw), "data":{c:json.loads(hourly.loc[hourly.site.eq(c),features].to_json(orient="values"))
                      for c in sites.site}}
+    mixed_folder = root/"outputs/flood200m_release_hourly_notebook/mixed_cropland_review"
+    fp_path = mixed_folder/"previous_false_alarms.csv"
+    previous_fp = pd.read_csv(fp_path,usecols=["cell_id"]).cell_id if fp_path.is_file() else ()
+    render_model = partial(model_layers, previous_fp=previous_fp)
+    payload["model"] = render_model(root/"outputs/flood200m_release_hourly_notebook/bare_subpixel_review/cell_predictions.csv")
+    payload["textureModel"] = render_model(root/"outputs/flood200m_release_hourly_notebook/texture_dark_comparison/cell_predictions.csv")
+    local_path = root/"outputs/flood200m_release_hourly_notebook/bare_terrain_neighbors/cell_predictions.csv"
+    payload["terrainModel"] = render_model(local_path)
+    payload["originalModel"] = render_model(local_path, original=True)
+    cover_folder = local_path.parent.parent/"water_cover_review"
+    payload["coverModel"] = render_model(cover_folder/"cell_predictions.csv")
+    if payload["coverModel"]:
+        payload["coverModel"]["hotspots"] = json.loads((cover_folder/"hotspots.json").read_text(encoding="utf8"))
+    ag_folder = cover_folder.parent/"agricultural_review"
+    payload["agModel"] = render_model(ag_folder/"cell_predictions.csv")
+    if payload["agModel"]:
+        payload["agModel"]["hotspots"] = json.loads((ag_folder/"hotspots.json").read_text(encoding="utf8"))
+    fraction_folder = cover_folder.parent/"fraction_calibration"
+    payload["fractionModel"] = render_model(fraction_folder/"cell_predictions.csv")
+    if payload["fractionModel"]:
+        payload["fractionModel"]["hotspots"] = json.loads((fraction_folder/"hotspots.json").read_text(encoding="utf8"))
+    context_folder = cover_folder.parent/"grass_neighborhood"
+    payload["contextModel"] = render_model(context_folder/"cell_predictions.csv")
+    if payload["contextModel"]:
+        payload["contextModel"]["hotspotsByScope"] = json.loads((context_folder/"hotspots.json").read_text(encoding="utf8"))
+    crop_folder = cover_folder.parent/"crop_river_relief"
+    payload["cropModel"] = render_model(crop_folder/"cell_predictions.csv")
+    if payload["cropModel"]:
+        payload["cropModel"]["hotspotsByScope"] = json.loads((crop_folder/"hotspots.json").read_text(encoding="utf8"))
+    severe_folder = cover_folder.parent/"cropland_high_extent"
+    payload["severeModel"] = render_model(severe_folder/"cell_predictions.csv")
+    if payload["severeModel"]:
+        payload["severeModel"]["hotspotsByScope"] = json.loads((severe_folder/"hotspots.json").read_text(encoding="utf8"))
+    payload["mixedModel"] = render_model(mixed_folder/"cell_predictions.csv")
+    if payload["mixedModel"]:
+        payload["mixedModel"]["alarmBlocks"] = json.loads((mixed_folder/"alarm_blocks.json").read_text(encoding="utf8"))
     page=(ASSETS/"map.html.in").read_text(encoding="utf8")
     for tag,val in [("__LEAFLET_CSS__",(ASSETS/"leaflet/leaflet.css").read_text()),
                     ("__LEAFLET_JS__",(ASSETS/"leaflet/leaflet.js").read_text(encoding="utf8")),

@@ -32,18 +32,51 @@ output{white-space:nowrap}.depthkey{display:flex;gap:2px;font-size:11px;margin:3
 #sar-divider span{position:absolute;top:58%;left:50%;transform:translate(-50%,-50%);border:2px solid white;border-radius:22px;padding:3px 9px;background:#143f38;color:white;font:700 21px/24px "Segoe UI",sans-serif;box-shadow:0 1px 5px #0006}
 #sar-divider:focus-visible{outline:none}#sar-divider:focus-visible span{outline:3px solid #ffc15d;outline-offset:2px}
 @media(max-width:760px){body{height:auto}main{display:flex;flex-direction:column}#map{height:55vh;height:55dvh}aside{overflow:visible;border-left:0}header{padding:10px 16px}section{padding:10px 0}}
+.view-switch{position:sticky;top:0;z-index:2;background:white;padding:13px 0 10px}
+.view-switch label{display:block;font-weight:650;margin-bottom:5px}
+.view-switch select{width:100%;background:#edf6f2}
+.view-switch [hidden]{display:none}
+#model-stats{margin:9px 0;padding:8px 10px;border-left:3px solid #238372;background:#eff6f3}
+#model-legend{display:flex;flex-wrap:wrap;gap:3px}
+#model-field{min-width:0;max-width:100%}
+aside{min-width:0}#hotspot-result{display:block;white-space:normal}details summary{cursor:pointer;font-weight:600}
+#map-key{position:absolute;bottom:35px;left:14px;z-index:610;background:#fffffff7;border:1px solid #c3d1d1;border-radius:8px;padding:9px 12px;color:#223f45;box-shadow:0 2px 8px #152e321a;pointer-events:none;max-width:calc(100% - 28px)}
+#map-key strong{font-size:12px}#model-legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;margin-top:5px}#model-legend span{min-width:40px;text-align:center;font-size:11px;color:#243e43}#model-legend b{display:block;height:7px;margin-bottom:3px}
+.model-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:9px 0}.model-tabs button{font-size:13px;padding:8px 2px}.model-tabs button[aria-pressed=true]{background:#165947;color:white;border-color:#165947;font-weight:650}
+#model-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;border:0;border-radius:6px;padding:10px}#model-stats span{display:block}#model-stats strong{font-size:16px;color:#163f38}
+#model-history{padding:4px 0 8px;font-size:13px}#history-body td:first-child{overflow-wrap:anywhere}#history-body td:nth-child(2){text-align:right;white-space:nowrap}
+.view-switch select,.line select{min-width:0;max-width:100%}#map.model-map .leaflet-terrain-pane{opacity:.5}
+@media(max-width:760px){#map-key{bottom:26px;left:8px;padding:5px 8px}.view-switch{position:static}}
 </style></head>
 <body><header><h1>Bốn hồ và vùng ngập hạ du Vu Gia – Thu Bồn</h1></header>
 <main><div id="map" aria-label="Bản đồ hồ, sông và lưới hạ du">
+<div id="map-key" hidden><strong id="key-title"></strong><div id="model-legend"></div></div>
 <div id="sar-comparison" class="sar-comparison" hidden>
 <div class="sar-side sar-left"><span id="sar-left-label"></span></div>
 <div class="sar-side sar-right"><span id="sar-right-label"></span></div>
 <div id="sar-divider" role="slider" tabindex="0" aria-label="Ranh so sánh ảnh Sentinel‑1" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span aria-hidden="true">↔</span></div>
 </div></div>
 <aside aria-label="Tùy chỉnh bản đồ">
+<div class="view-switch"><label for="view-mode">Chế độ xem</label><select id="view-mode">
+<option value="model">Dự báo và sai lệch</option><option value="bare">Kiểm tra ô đất trống</option>
+<option value="radar">Sentinel-1 và Copernicus</option><option value="rivers">Hồ, sông và lưới</option></select>
+<label for="model-version" style="margin-top:8px">Phương án dự báo</label><select id="model-version">
+<option value="mixed">Canh tác hỗn hợp</option><option value="severe">Canh tác ngập rộng</option><option value="crop">Canh tác theo địa hình sông</option><option value="context">Đất cỏ theo vùng lân cận</option><option value="cal">Hiệu chỉnh tỷ lệ</option><option value="ag">Canh tác và đất cỏ</option><option value="cover">Mặt nước và lớp phủ</option><option value="terrain">Ô kề theo cao độ</option><option value="texture">148 ô báo dư · độ phân tán VV</option><option value="dark">153 ô báo dư · phần tối</option><option value="original">Ban đầu · chưa hiệu chỉnh</option></select></div>
+<section id="bare-panel" hidden><h2>Đất trống · vùng test</h2><div class="line"><label for="bare-filter">Hiển thị</label><select id="bare-filter"><option value="old">Báo dư ở bản trước</option><option value="still">Tổng báo dư hiện tại</option><option value="added">Báo dư mới phát sinh</option><option value="fixed">Đã giảm dưới 10%</option><option value="wet">Các ô ngập tham chiếu</option><option value="hit">Ô ngập phát hiện đúng</option><option value="miss">Ô ngập bị bỏ sót</option></select></div>
+<div id="bare-count" class="note"></div><button id="bare-fit">Đến nhóm ô</button><div id="bare-misses"></div></section>
 <section><h2>Tuyến từ hồ đến cửa biển</h2><div class="line"><label for="reservoir">Hồ</label><select id="reservoir"><option value="">Tất cả các hồ</option></select></div>
 <div class="actions"><button id="route-fit" disabled>Xem toàn tuyến</button><button id="at-dam" disabled>Đến hồ</button></div></section>
 <section><h2>Khung nhìn</h2><div class="actions"><button id="all">Bốn hồ</button><button id="area">Vùng Copernicus</button><button id="zoom-grid">Chi tiết lưới</button><button id="zoom-river">Sông qua vùng ngập</button><button id="zoom-branches">La Thọ – Thanh Quýt</button><span id="mouth-buttons" class="actions"></span></div></section>
+<section id="model-panel" hidden><h2>Dự báo theo lịch xả thực tế</h2>
+<div class="note">05:36 ngày 28/10/2025 · ô 200 m</div>
+<select id="model-field" hidden aria-label="Lớp dự báo"><option value="">Tắt lớp dự báo</option></select>
+<div class="line"><label for="model-metric">Đại lượng</label><select id="model-metric"><option value="fraction">Tỷ lệ diện tích ngập (%)</option><option value="depth">Độ sâu ngập (m)</option></select></div>
+<div class="model-tabs" role="group" aria-label="Nguồn hiển thị"><button data-view="0">Dự báo</button><button data-view="1">Copernicus</button><button data-view="2">Sai lệch</button></div>
+<div class="line"><label for="model-scope">Phạm vi</label><select id="model-scope"><option value="validation">Validation</option><option value="fp80">Validation · ô canh tác báo nhầm ở bản trước</option><option value="high">Validation · canh tác ngập 80–100% theo Copernicus</option><option value="test">Vùng test</option><option value="all">Toàn miền có nhãn</option></select></div>
+<div class="note" id="crop80-count" aria-live="polite"></div>
+<div id="model-stats" class="note" aria-live="polite"></div><details id="model-history"><summary>So sánh các phương án theo diện tích</summary><table aria-label="Diện tích dự báo và độ lệch"><tbody id="history-body"></tbody></table></details>
+<div class="actions"><button id="model-fit">Xem miền dự báo</button></div>
+<div id="model-hotspots" hidden><div class="note">Cụm dư nhiều nhất ở bản ô kề · 2 × 2 km</div><div id="hotspot-buttons" class="actions"></div><output id="hotspot-result" class="note"></output></div></section>
 <section><h2>Lưới hạ du</h2>
 <label class="row"><input id="mesh" type="checkbox" checked><span id="mesh-label">Lưới ô</span><b class="swatch" style="background:#763909"></b></label>
 <div class="line"><label for="mesh-mode">Hiển thị</label><select id="mesh-mode"><option value="cells">Viền ô</option><option value="links">Nút và cạnh graph</option></select></div>
@@ -74,7 +107,10 @@ output{white-space:nowrap}.depthkey{display:flex;gap:2px;font-size:11px;margin:3
 <script>
 const d=__DATA__;
 const el=id=>document.getElementById(id);
-const map=L.map('map',{minZoom:6,maxZoom:18});
+const versions={mixed:d.mixedModel,severe:d.severeModel,crop:d.cropModel,context:d.contextModel,cal:d.fractionModel,ag:d.agModel,cover:d.coverModel,terrain:d.terrainModel,texture:d.textureModel,dark:d.model,original:d.originalModel};
+const versionNames={mixed:'Canh tác hỗn hợp',severe:'Canh tác ngập rộng',crop:'Canh tác theo địa hình sông',context:'Đất cỏ theo vùng lân cận',cal:'Hiệu chỉnh tỷ lệ',ag:'Canh tác và đất cỏ',cover:'Mặt nước và lớp phủ',terrain:'Ô kề theo cao độ',texture:'Bản 148',dark:'Bản 153',original:'Ban đầu'};
+function selectedModel(){return versions[el('model-version').value] || d.model;}
+const map=L.map('map',{minZoom:6,maxZoom:18,zoomSnap:.25});
 for(const [pane,z] of Object.entries({terrain:220,imagery:230,sarBeforePane:250,sarDuringPane:251,wetPane:310,depthPane:315,meshPane:350,branchPane:386,channelHaloPane:395,flowPane:460,cellPane:465})){
   map.createPane(pane).style.zIndex=z; map.getPane(pane).style.pointerEvents='none';
 }
@@ -88,6 +124,118 @@ map.fitBounds(home,{padding:[22,22]});
 const mesh=createMeshLayer(d.mesh);
 const flood=L.imageOverlay(d.observed.image,d.observed.bounds,{pane:'wetPane'});
 const depth=L.imageOverlay(d.flood.image,d.flood.bounds,{pane:'depthPane'});
+if(d.model){
+  const field=el('model-field'), scope=el('model-scope'), legend=el('model-legend');
+  const pane=map.createPane('modelPane');
+  pane.style.zIndex=335; pane.style.pointerEvents='none'; pane.style.imageRendering='pixelated';
+  for(const [key,f] of Object.entries(d.model.fields))field.add(new Option(f.label,key));
+  let layer;
+  const cellTargets=L.layerGroup().addTo(map);
+  const viewFields={fraction:['fraction','observed','difference'],depth:['depth','refDepth','depthDiff']};
+  const tabs=[...document.querySelectorAll('.model-tabs button')],metric=el('model-metric');
+  for(const [index,button] of tabs.entries())button.onclick=()=>{
+    field.value=viewFields[metric.value][index];updateModel();
+  };
+  metric.onchange=()=>{
+    const index=tabs.findIndex(b=>b.getAttribute('aria-pressed')==='true');
+    field.value=viewFields[metric.value][Math.max(0,index)];updateModel();
+  };
+  function updateModel(){
+    if(layer)layer.remove();
+    const model=selectedModel(),group=model.scopes[scope.value], f=model.fields[field.value];
+    cellTargets.clearLayers();
+    if(f && group.cells){
+      for(const [lat,lon,id,observed,estimate] of group.cells){
+        const pct=x=>(100*x).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%';
+        L.circleMarker([lat,lon],{radius:7,weight:0,fillOpacity:0})
+          .bindPopup(id+'<br>Copernicus '+pct(observed)+'<br>'+versionNames[el('model-version').value]+' '+pct(estimate))
+          .addTo(cellTargets);
+      }
+    }
+    const counts=group.crop80;
+    el('crop80-count').textContent=!counts?'':scope.value==='fp80'
+      ? counts.false+'/'+group.count+' ô vẫn báo ngập từ 80% · bấm ô để đối chiếu'
+      : 'Canh tác ≥80% · đúng '+counts.hits+'/'+counts.positive+' ô · báo nhầm '+counts.false+' ô';
+    legend.replaceChildren();
+    el('map-key').hidden=!f;
+    if(f){
+      const depthView=viewFields.depth.includes(field.value);
+      metric.value=depthView?'depth':'fraction';
+      const index=viewFields[metric.value].indexOf(field.value);
+      tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+      const unit=depthView?'m':index===2?'điểm %':'%';
+      el('key-title').textContent=index===2?'Dự báo − Copernicus ('+unit+')':f.label;
+      layer=L.imageOverlay(group.images[field.value],model.bounds,{pane:'modelPane',opacity:.96,alt:f.label}).addTo(map);
+      for(let i=0;i<f.colors.length;i++){
+        const item=document.createElement('span'), swatch=document.createElement('b');
+        swatch.style.background=f.colors[i];
+        const cut=j=>f.cuts[j].toLocaleString('vi-VN');
+        const label=i===0?' <'+cut(0):i===f.cuts.length?' ≥'+cut(i-1):cut(i-1)+'–<'+cut(i);
+        item.append(swatch,document.createTextNode(label));
+        if(index===2){item.append(document.createElement('br'),['Thiếu','Thiếu','Gần khớp','Dư','Dư'][i]);}
+        legend.append(item);
+      }
+    }
+    const number=x=>x.toLocaleString('vi-VN',{maximumFractionDigits:2});
+    const signed=x=>(x>0?'+':'')+number(x)+'%';
+    const stats=el('model-stats');stats.replaceChildren();
+    for(const [label,value] of [['Dự báo (km²)',number(group.predicted)],['Copernicus (km²)',number(group.observed)],['Lệch diện tích',signed(group.bias)]]){
+      const card=document.createElement('div'),caption=document.createElement('span'),amount=document.createElement('strong');
+      caption.textContent=label;amount.textContent=value;card.append(caption,amount);stats.append(card);
+    }
+    const history=el('history-body');history.replaceChildren();
+    el('model-history').querySelector('summary').textContent='So sánh diện tích · '+number(group.count)+' ô';
+    for(const [modelId,version] of Object.entries(versions)){
+      if(!version)continue;
+      const g=version.scopes[scope.value], row=history.insertRow();
+      if(modelId===el('model-version').value)row.style.fontWeight='700';
+      for(const value of [versionNames[modelId],number(g.predicted)+' km²',signed(g.bias)])row.insertCell().textContent=value;
+    }
+  }
+  field.onchange=updateModel;
+  scope.onchange=()=>{updateHotspots();updateModel();el('model-fit').click();};
+  function updateHotspots(){
+    const isVal=['high','validation'].includes(scope.value);
+    const hotspots=(scope.value==='fp80' && d.mixedModel?.alarmBlocks) || d.severeModel?.hotspotsByScope?.[scope.value] || d.cropModel?.hotspotsByScope?.[scope.value] || d.contextModel?.hotspotsByScope?.[scope.value] ||
+      (scope.value==='test'?(d.fractionModel?.hotspots || d.agModel?.hotspots || d.coverModel?.hotspots || []):[]);
+    el('hotspot-buttons').replaceChildren();
+    el('hotspot-result').textContent='';
+    el('model-hotspots').hidden=!hotspots.length;
+    el('model-hotspots').querySelector('.note').textContent=scope.value==='fp80'?'Cụm báo nhầm nhiều nhất của bản trước · 2 × 2 km':isVal
+      ? (d.severeModel?'Validation · cụm thiếu nhiều nhất ở nhóm canh tác ngập 80–100% của bản trước · 2 × 2 km':d.cropModel?'Validation · cụm đất canh tác thiếu nhiều nhất ở bản trước · 2 × 2 km':'Validation · cụm thiếu nhiều nhất ở bản trước · 2 × 2 km')
+      :'Test · cụm dư nhiều nhất ở bản ô kề · 2 × 2 km';
+    for(const [i,block] of hotspots.entries()){
+    const button=document.createElement('button');
+    button.textContent='Cụm '+(i+1);
+    button.onclick=()=>{
+      field.value='difference';updateModel();
+      map.fitBounds(block.bounds,{padding:[20,20],animate:false});
+      const km=x=>x.toLocaleString('vi-VN',{maximumFractionDigits:3,signDisplay:'exceptZero'});
+      el('hotspot-result').textContent=scope.value==='fp80'?button.textContent+' · tất cả ô canh tác báo nhầm trong khối: '+block.fpBefore+' → '+block.fpAfter+' ô':isVal
+        ? (Number.isFinite(block.afterHigh)
+          ? button.textContent+' · riêng nhóm 80–100%: theo địa hình sông '+km(block.beforeHigh)+' km² · canh tác ngập rộng '+km(block.afterHigh)+' km²'
+          : Number.isFinite(block.newCrop)
+          ? button.textContent+' · riêng đất canh tác: bản trước '+km(block.priorCrop)+' km² · theo địa hình sông '+km(block.newCrop)+' km²'
+          : button.textContent+' · hiệu chỉnh tỷ lệ '+km(block.previous)+' km² · đất cỏ theo vùng lân cận '+km(block.current)+' km²')
+        : button.textContent+' · dư ròng: ô kề '+km(block.before)+' km² · mặt nước và lớp phủ '+km(block.after)+' km²'
+        +(Number.isFinite(block.latest)?' · canh tác và đất cỏ '+km(block.latest)+' km²':'')
+        +(Number.isFinite(block.fraction)?' · hiệu chỉnh tỷ lệ '+km(block.fraction)+' km²':'')
+        +(Number.isFinite(block.context)?' · đất cỏ theo vùng lân cận '+km(block.context)+' km²':'')
+        +(Number.isFinite(block.crop)?' · canh tác theo địa hình sông '+km(block.crop)+' km²':'')
+        +(Number.isFinite(block.severe)?' · canh tác ngập rộng '+km(block.severe)+' km²':'');
+    };
+    el('hotspot-buttons').append(button);
+    }
+  }
+  updateHotspots();
+  el('model-fit').onclick=()=>{
+    el('hotspot-result').textContent='';
+    if(!field.value){field.value='fraction';updateModel();}
+    map.fitBounds(selectedModel().scopes[scope.value].bounds,{padding:[12,24],animate:false});
+  };
+  el('model-panel').hidden=false;
+  updateModel();
+}
 if(d.sentinel1){
   const picker=el('sar-date');
   const radarPanes=['sarBeforePane','sarDuringPane'];
@@ -238,4 +386,103 @@ el('at-dam').onclick=()=>{if(active){const m=markers[active];map.setView(m.getLa
 el('time').max=d.times.length-1;
 el('time').oninput=()=>{el('stamp').textContent=d.times[el('time').value]+' · UTC+7';if(active && markers[active].isPopupOpen())markers[active].getPopup().update()};
 el('time').oninput();
+const auditLayer=L.layerGroup();
+const forecastsByCell=Object.entries(versions).filter(([,model])=>model).map(([key,model])=>
+  [versionNames[key],new Map(model.bare.map(row=>[row[2],row[4]]))]);
+el('bare-filter').add(new Option('Ô ngập nhận lại từ bản trước','recovered'));
+const formatFraction=value=>(100*value).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%';
+function drawBare(){
+  auditLayer.clearLayers();
+  const misses=el('bare-misses');
+  misses.replaceChildren();
+  const version=el('model-version').value;
+  const previousVersion={mixed:'canh tác ngập rộng',severe:'canh tác theo địa hình sông',crop:'đất cỏ theo vùng lân cận',context:'hiệu chỉnh tỷ lệ',cal:'canh tác và đất cỏ',ag:'mặt nước và lớp phủ',cover:'ô kề',terrain:'148',texture:'153',dark:'160'}[version];
+  for(const opt of el('bare-filter').options)
+    if(['old','added','fixed','recovered'].includes(opt.value))opt.disabled=!previousVersion;
+  if(el('bare-filter').selectedOptions[0].disabled)el('bare-filter').value='still';
+  const choice=el('bare-filter').value;
+  el('bare-filter').options[0].textContent=previousVersion?'Báo dư ở bản '+previousVersion:'Báo dư ở bản trước';
+  const referenceWet=['wet','hit','miss','recovered'].includes(choice);
+  for(const [lat,lon,id,ref,pred,change,previous] of selectedModel()?.bare || []){
+    if(referenceWet ? ref<.1 : ref>=.1)continue;
+    if(choice==='old' && previous<.1 || choice==='still' && pred<.1)continue;
+    if(choice==='fixed' && (previous<.1 || pred>=.1))continue;
+    if(choice==='added' && (previous>=.1 || pred<.1))continue;
+    if(choice==='hit' && pred<.1 || choice==='miss' && pred>=.1)continue;
+    if(choice==='recovered' && (pred<.1 || previous>=.1))continue;
+    const color=referenceWet?'#0c747a':'#af411e';
+    const forecasts=forecastsByCell.filter(([,lookup])=>lookup.has(id))
+      .map(([name,lookup])=>name+' '+formatFraction(lookup.get(id))).join('<br>');
+    const marker=L.circleMarker([lat,lon],{radius:4,weight:2,color,fillColor:'white',fillOpacity:.55})
+      .bindPopup(id+'<br>Copernicus '+formatFraction(ref)+'<br>'+forecasts+'<br>ΔVV '+fmt(change)+' dB')
+      .addTo(auditLayer);
+    if(choice==='miss' || choice==='recovered'){
+      const button=document.createElement('button');
+      button.textContent=id;
+      button.onclick=()=>{map.setView([lat,lon],16);marker.openPopup();};
+      misses.append(button);
+    }
+  }
+  el('bare-count').textContent=auditLayer.getLayers().length+' ô · ngưỡng ngập 10%';
+}
+el('bare-filter').onchange=drawBare;
+el('bare-fit').onclick=()=>{
+  const coords=auditLayer.getLayers().map(marker=>marker.getLatLng());
+  if(coords.length)map.fitBounds(L.latLngBounds(coords),{padding:[25,25],maxZoom:15});
+};
+function setViewMode(){
+  const mode=el('view-mode').value, hydro=mode==='rivers', radar=mode==='radar', bare=mode==='bare';
+  el('map').classList.toggle('model-map',mode==='model');
+  for(const control of [el('model-version'),document.querySelector('label[for="model-version"]')])
+    control.hidden=!(mode==='model'||bare)||!d.textureModel;
+  map.closePopup();
+  for(const id of Object.keys(layers)){
+    el(id).checked=(id==='relief' || hydro && id==='river');
+    el(id).onchange();
+  }
+  for(const [id,show] of Object.entries({reservoir:hydro,all:hydro,mesh:hydro,river:hydro,time:hydro,
+                                         observed:radar,'model-field':mode==='model' && !!d.model,
+                                         'sar-date':(radar||bare) && !!d.sentinel1,'bare-filter':bare})){
+    el(id).closest('section').hidden=!show;
+  }
+  for(const m of Object.values(markers)){if(hydro)m.addTo(map);else m.remove();}
+  if(d.sentinel1){
+    el('sar-date').value=radar?'compare':bare?'1':'';
+    el('sar-date').onchange();
+    el('sar-cells').checked=false;el('sar-cells').onchange();
+  }
+  if(d.model){
+    el('model-field').value=mode==='model'?'fraction':'';
+    el('model-field').onchange();
+  }
+  auditLayer.remove();
+  if(bare){drawBare();auditLayer.addTo(map);el('bare-fit').click();}
+  else if(mode==='model')el('model-fit').click();
+  else if(radar)map.fitBounds(d.model?.bounds || aoi.getBounds(),{padding:[16,16]});
+  else map.fitBounds(home,{padding:[22,22]});
+}
+for(const id of ['observed','depth']){
+  const other=el(id==='observed'?'depth':'observed');
+  el(id).addEventListener('change',()=>{
+    if(el(id).checked && other.checked){other.checked=false;other.onchange();}
+  });
+}
+const highScopeAvailable=Object.values(versions).filter(Boolean).every(model=>model.scopes.high);
+el('model-scope').querySelector('[value="high"]').disabled=!highScopeAvailable;
+const fpScopeAvailable=!!d.mixedModel && Object.values(versions).filter(Boolean).every(model=>model.scopes.fp80);
+el('model-scope').querySelector('[value="fp80"]').disabled=!fpScopeAvailable;
+el('model-scope').value=fpScopeAvailable?'fp80':d.severeModel && highScopeAvailable?'high':d.contextModel?'validation':'test';
+el('model-scope').onchange?.();
+el('view-mode').value=d.model?'model':'rivers';
+for(const opt of el('view-mode').options)
+  opt.disabled=(!d.model && ['bare','model'].includes(opt.value)) || (!d.sentinel1 && opt.value==='radar');
+el('view-mode').onchange=setViewMode;
+for(const opt of el('model-version').options)opt.disabled=!versions[opt.value];
+el('model-version').value=Object.keys(versions).find(k=>versions[k]) || 'dark';
+el('model-version').onchange=()=>{
+  map.closePopup();
+  el('model-field').onchange();
+  if(el('view-mode').value==='bare')drawBare();
+};
+setViewMode();
 </script></body></html>

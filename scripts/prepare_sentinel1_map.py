@@ -44,7 +44,7 @@ def study_grid():
     return (west, south, east, north), cells
 
 
-def crop_scene(day, scene, bounds, cells):
+def crop_scene(day, scene, bounds, cells, out=OUT, serial_ranges=False, reuse=False):
     url = f"{CATALOG}/sentinel-1-rtc/items/{scene}_rtc"
     response = requests.get(url, timeout=30)
     response.raise_for_status()
@@ -53,16 +53,27 @@ def crop_scene(day, scene, bounds, cells):
     west, south, east, north = bounds
     shape = (round((north-south)/SCALE), round((east-west)/SCALE))
     affine = from_origin(west, north, SCALE, SCALE)
-    href = item["assets"]["vv"]["href"]
-    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="3",
-                      GDAL_HTTP_TIMEOUT="90", CURL_CA_BUNDLE=certifi.where(),
-                      GDAL_HTTP_MULTIRANGE="YES", VSI_CACHE="TRUE"):
-        with rasterio.open("/vsicurl/" + signed(href)) as src:
-            if src.crs.to_epsg() != 32649 or src.res != (10, 10):
-                raise ValueError("Unexpected RTC reference grid")
-            window = from_bounds(*bounds, src.transform)
-            band = src.read(1, window=window, out_shape=shape, masked=True,
-                            resampling=Resampling.average, boundless=True)
+    path = out / f"{day}_VV_gamma0_20m.tif"
+    cached = reuse and path.is_file()
+    if cached:
+        with rasterio.open(path) as src:
+            if (src.crs.to_epsg() != 32649 or src.transform != affine or src.shape != shape
+                    or src.tags().get("source") != url):
+                raise ValueError(f"Cached radar crop does not match the requested scene and grid: {path}")
+            band = src.read(1, masked=True)
+    else:
+        href = item["assets"]["vv"]["href"]
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="3",
+                          GDAL_HTTP_TIMEOUT="90", CURL_CA_BUNDLE=certifi.where(),
+                          GDAL_HTTP_MULTIRANGE="SERIAL" if serial_ranges else "YES",
+                          GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="NO" if serial_ranges else "YES",
+                          VSI_CACHE="FALSE" if serial_ranges else "TRUE"):
+            with rasterio.open("/vsicurl/" + signed(href)) as src:
+                if src.crs.to_epsg() != 32649 or src.res != (10, 10):
+                    raise ValueError("Unexpected RTC reference grid")
+                window = from_bounds(*bounds, src.transform)
+                band = src.read(1, window=window, out_shape=shape, masked=True,
+                                resampling=Resampling.average, boundless=True)
     values = band.filled(np.nan)
     valid = np.isfinite(values) & (values > 0)
     coverage = {}
@@ -74,18 +85,22 @@ def crop_scene(day, scene, bounds, cells):
         coverage[cell] = {"valid": int(pixels.sum()), "total": int(pixels.size)}
         if not pixels.size or not pixels.all():
             raise ValueError(f"{day}: missing radar samples in {cell}")
-    path = OUT / f"{day}_VV_gamma0_20m.tif"
-    local_time = datetime.fromisoformat(props["start_datetime"]).astimezone(timezone(timedelta(hours=7)))
-    with rasterio.open(path.with_suffix(".part"), "w", driver="GTiff", width=shape[1], height=shape[0],
-                       count=1, dtype="float32", crs="EPSG:32649", transform=affine, nodata=-32768,
-                       tiled=True, compress="deflate", predictor=3) as dst:
-        dst.write(np.where(valid, values, -32768).astype("float32"), 1)
-        dst.set_band_description(1, "RTC gamma0 VV (linear power)")
-        dst.update_tags(source=url, acquisition_utc=props["start_datetime"], acquisition_local=local_time.isoformat())
-    os.replace(path.with_suffix(".part"), path)
+    start = datetime.fromisoformat(props["start_datetime"].replace("Z", "+00:00"))
+    local_time = start.astimezone(timezone(timedelta(hours=7)))
+    if not cached:
+        out.mkdir(parents=True, exist_ok=True)
+        with rasterio.open(path.with_suffix(".part"), "w", driver="GTiff", width=shape[1], height=shape[0],
+                           count=1, dtype="float32", crs="EPSG:32649", transform=affine, nodata=-32768,
+                           tiled=True, compress="deflate", predictor=3) as dst:
+            dst.write(np.where(valid, values, -32768).astype("float32"), 1)
+            dst.set_band_description(1, "RTC gamma0 VV (linear power)")
+            dst.update_tags(source=url, acquisition_utc=props["start_datetime"],
+                            acquisition_local=local_time.isoformat())
+        os.replace(path.with_suffix(".part"), path)
     print(f"{day}: {shape}, valid pixels per cell: {coverage}", flush=True)
     return dict(file=path.name, rtc_item=url, grd_item=f"{CATALOG}/sentinel-1-grd/items/{scene}",
-                product=props["s1:product_identifier"], start_utc=props["start_datetime"],
+                product=props.get("s1:product_identifier", scene), start_utc=props["start_datetime"],
+                center_utc=props.get("datetime"), end_utc=props.get("end_datetime"),
                 local_label=local_time.strftime("%d/%m/%Y · %H:%M"), orbit=props["sat:relative_orbit"],
                 direction=props["sat:orbit_state"], coverage=coverage)
 
