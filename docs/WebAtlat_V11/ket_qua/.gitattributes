@@ -1,0 +1,4 @@
+# Preserve exported bytes for the SHA-256 checks in manifest.json.
+*.html -text
+*.csv -text
+*.json -text
