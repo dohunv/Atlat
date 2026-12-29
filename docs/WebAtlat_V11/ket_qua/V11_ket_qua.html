@@ -77,6 +77,20 @@ footer{font-size:14px;color:var(--muted);padding:0 4px 24px}
 <div class="seg"><button type="button" id="left" aria-label="Biểu đồ trước">←</button><span id="counter" aria-live="polite"></span><button type="button" id="right" aria-label="Biểu đồ tiếp theo">→</button><select id="figchoose" aria-label="Chọn biểu đồ"></select></div></div>
 <figure><button type="button" id="big" class="imgbox" title="Phóng to biểu đồ"><img alt="" id="pic"></button>
 <figcaption>Chọn hình để phóng to. Biểu đồ giữ nguyên toàn bộ thí nghiệm. Khi chọn từng trận, các liên kết sẽ mở bản đồ tại trận đó.</figcaption></figure></section>
+<section class="pane" id="weak"><h2>Hai điểm yếu đã biết</h2>
+<p class="small details">Tính chung cho cả 11 trận, không đổi theo bộ lọc ở trên. CSI càng cao càng tốt, sai lệch càng thấp càng tốt.</p>
+<div class="two">
+<div><h3>1. Trên ảnh vệ tinh, một cách đoán đơn giản khớp hơn V11</h3>
+<p>Cách đoán này không dùng mưa, xả hồ hay mạng học máy. Nó coi một ô là có nước nếu ô đó có nước trong ít nhất một nửa số trận huấn luyện có ảnh tại đó.</p>
+<div class="tbl" tabindex="0" role="region" aria-label="So sánh cách đoán đơn giản và V11 trên ảnh Sentinel-1"><table><thead><tr><th scope="col">So với GFM · 14 ảnh</th><th scope="col">Lệch<br>diện tích ↓</th><th scope="col">CSI ↑</th></tr></thead>
+<tbody><tr><th scope="row">Đoán theo nơi<br>thường có nước</th><td class="best">2,42%</td><td class="best">97,03%</td></tr><tr><th scope="row">V11</th><td>2,60%</td><td>87,32%</td></tr></tbody></table></div>
+<p>Cách đoán này có CSI cao hơn V11 ở cả 11 trận dù không biết gì về trận lũ đang xét. Phần ảnh chấm được chịu ảnh hưởng lớn của nước thường xuyên như sông, hồ. Vì vậy, CSI 87,32% trên ảnh <strong>chưa chứng minh</strong> V11 dự báo đúng vùng mới ngập. Xem <a href="radar_overlap.csv">số liệu từng ảnh</a>.</p></div>
+<div><h3>2. Phần bổ sung radar giúp khớp ảnh nhưng làm giảm độ khớp với HEC-RAS</h3>
+<p>Sau khi mạng dự báo, V11 điều chỉnh bản đồ tại những vị trí từng có ảnh Sentinel-1 trong các trận huấn luyện.</p>
+<div class="tbl" tabindex="0" role="region" aria-label="So sánh V11 khi bật và tắt phần bổ sung radar"><table><thead><tr><th scope="col">Chỉ số</th><th scope="col">Bật · V11<br>đã công bố</th><th scope="col">Tắt</th></tr></thead>
+<tbody><tr><th scope="row">CSI HEC-RAS ↑</th><td>88,01%</td><td class="best">90,91%</td></tr><tr><th scope="row">Lệch diện tích HEC-RAS ↓</th><td>3,99%</td><td>3,99%</td></tr><tr><th scope="row">CSI GFM ↑</th><td class="best">87,32%</td><td>76,80%</td></tr><tr><th scope="row">Lệch diện tích GFM ↓</th><td class="best">2,60%</td><td>13,59%</td></tr></tbody></table></div>
+<p>Khi tắt, CSI so với HEC-RAS cao hơn ở cả 11 trận, nhưng sai lệch diện tích trên ảnh tăng khoảng năm lần. HEC-RAS chấm toàn vùng đánh giá nhưng là mô phỏng. Ảnh là quan sát thật nhưng chỉ phủ 0,59–2,01% diện tích. Hai nguồn này chưa đủ để kết luận cách nào đúng hơn ngoài thực tế. Nhánh V10 bên trong vẫn giữ hiệu chỉnh cũ khi tắt. Xem <a href="ablation.csv">bảng tắt từng thành phần</a>.</p></div>
+</div></section>
 <section class="pane"><h2>Phạm vi sử dụng</h2><div class="two">
 <div><h3>V11 học gì?</h3><p>Mỗi lượt dùng 9 trận để học, 1 trận để chọn cấu hình và 1 trận để kiểm tra. Mạng học từ trạng thái mô phỏng gần nhất, địa hình, 12 giờ lịch sử và kịch bản mưa, xả 4 hồ trong 24 giờ tới. Các mô hình phụ hỗ trợ nhận biết ô có nước và độ sâu. Đặc trưng tổng hợp của nhánh radar chỉ lấy từ các trận học. Ảnh thuộc validation được dùng để chọn tham số.</p>
 <h3>Tại sao tổng diện tích ít đổi?</h3><p>V11 ưu tiên lại vị trí có nguy cơ ngập sâu nhưng giữ tổng diện tích gần bằng dự báo V10 kiểm soát. So sánh thêm CSI và phần bỏ sót. Xem <a href="ablation.csv">bảng tắt từng thành phần</a> để kiểm tra kết quả khi bỏ giới hạn diện tích.</p></div>
