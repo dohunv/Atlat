@@ -33,6 +33,34 @@ Diện tích GFM chỉ tính trên phần có nhãn hợp lệ của từng ản
 
 Có 4.505 lượt ô đúng cận +0,5 m. Hai hàng cuối khác nhau ở cách tính cận này. [Bảng từng mốc](ket_qua/depth_threshold.csv) ghi số lượt ngập (`n`), số đạt cả hai cận (`hits`) và số đạt theo slide (`half_open`).
 
+## Hai điểm yếu đã biết
+
+Số liệu lấy từ [Notebook 30](../../Notebook/30_LOFO_V11_GNN_TFT_Ngap_sau_Sentinel1.ipynb), mục 11.1, 14 và 16. Cách lấy trung bình trên 11 trận giống bảng kết quả ở trên. CSI đo mức trùng nhau của hai vùng có nước, càng cao càng tốt.
+
+### 1. Trên ảnh vệ tinh, một cách đoán đơn giản khớp hơn V11
+
+Cách đoán này không dùng mưa, xả hồ hay mạng học máy. Nó xem ảnh Sentinel-1 của chín trận huấn luyện và coi một ô là có nước nếu ô đó có nước trong ít nhất một nửa số trận có ảnh tại đó.
+
+| So với Sentinel-1 GFM · 14 ảnh | Sai lệch diện tích | CSI |
+|---|---:|---:|
+| Đoán theo nơi thường có nước | 2,42% | **97,03%** |
+| V11 | 2,60% | 87,32% |
+
+Cách đoán này có CSI cao hơn V11 ở cả 11 trận. Nó không biết gì về trận lũ đang xét, nên điểm cao cho thấy phần ảnh chấm được chịu ảnh hưởng lớn của nước thường xuyên như sông, hồ. Vì vậy, CSI 87,32% trên ảnh **chưa chứng minh** V11 dự báo đúng vùng mới ngập. ([Số liệu từng ảnh](ket_qua/radar_overlap.csv), cột `prior_CSI` và `prior_abs`)
+
+### 2. Phần bổ sung radar giúp khớp ảnh nhưng làm giảm độ khớp với HEC-RAS
+
+Sau khi mạng dự báo, V11 điều chỉnh bản đồ tại những vị trí từng có ảnh Sentinel-1 trong các trận huấn luyện. Bảng dưới so sánh khi bật và tắt bước này.
+
+| Chỉ số | Bật · V11 đã công bố | Tắt |
+|---|---:|---:|
+| CSI so với HEC-RAS | 88,01% | **90,91%** |
+| Sai lệch diện tích so với HEC-RAS | 3,99% | 3,99% |
+| CSI so với Sentinel-1 GFM | **87,32%** | 76,80% |
+| Sai lệch diện tích so với Sentinel-1 GFM | **2,60%** | 13,59% |
+
+Khi tắt, CSI so với HEC-RAS cao hơn ở cả 11 trận, nhưng sai lệch diện tích trên ảnh tăng khoảng năm lần. Đây là một sự đánh đổi. HEC-RAS chấm toàn vùng đánh giá nhưng là mô phỏng. Ảnh là quan sát thật nhưng chỉ phủ 0,59–2,01% diện tích. Hai nguồn này chưa đủ để kết luận cách nào đúng hơn ngoài thực tế. Phép so sánh chỉ tắt bước bổ sung của V11, còn nhánh V10 bên trong vẫn giữ hiệu chỉnh cũ. ([Bảng tắt từng thành phần](ket_qua/ablation.csv))
+
 ## Phạm vi sử dụng
 
 Mô hình dùng 12 giờ lịch sử, trạng thái thủy lực ban đầu cùng kịch bản mưa và xả bốn hồ trong 24 giờ tới. Đây là đánh giá hồi cứu trên cùng lưu vực. Nhiều phiên bản đã được điều chỉnh sau khi xem kết quả các trận này. Cần kiểm chứng thêm trên trận mới với dữ liệu có sẵn tại giờ phát dự báo trước khi dùng trong vận hành.
